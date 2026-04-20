@@ -1,0 +1,51 @@
+ml load cutadapt
+ml load VSEARCH
+ml load FastTree
+ml load ClustalW2
+ml load BLAST
+
+
+export PATH="/nesi/nobackup/uoa04039/CRABS_Nina/reference_database_creator:$PATH"
+
+
+
+
+
+crabs --download-taxonomy --output crabs_nina
+
+for taxon in Bryophyta Chlorophyta Magnoliophyta Lycopodiophyta Pinophyta Pteridophyta; do crabs --download-bold --taxon ${taxon} --output crabs_nina/bold_${taxon}.tsv; done
+
+
+for taxon in Tracheophyta Monilophyta Rhodophyta Pyrrophycophyta Heterokontophyta Chlorarachniophyta Ciliophora; do crabs --download-bold --taxon ${taxon} --output crabs_nina/bold_${taxon}.tsv; done
+
+crabs --download-embl --taxon 'PLN_\d+\' --output embl_PLN_all.fasta 
+
+crabs --download-ncbi --query '(plants[filter] AND chloroplast[filter])' --output crabs_nina/ncbi_plants.fasta --email wpearman1996@gmail.com --database nucleotide
+
+
+crabs --import --import-format boldv5 --input crabs_testing/bold_Elasmobranchii.tsv --names crabs_testing/names.dmp --nodes crabs_testing/nodes.dmp --acc2tax crabs_testing/nucl_gb.accession2taxid --output crabs_testing/crabs_bold.txt --ranks 'superkingdom;phylum;class;order;family;genus;species'
+
+crabs --import --import-format boldv5 --input combined_bold.tsv --names names.dmp --nodes nodes.dmp --acc2tax nucl_gb.accession2taxid --output crabs_bold.txt --ranks 'superkingdom;phylum;class;order;family;genus;species'
+
+crabs --import --import-format ncbi --input ncbi_plants.fasta --names names.dmp --nodes nodes.dmp --acc2tax nucl_gb.accession2taxid --output crabs_ncbi.txt --ranks 'superkingdom;phylum;class;order;family;genus;species'
+
+
+crabs --import --import-format embl --input embl_PLN_all.fasta --names names.dmp --nodes nodes.dmp --acc2tax nucl_gb.accession2taxid --output crabs_embl.txt --ranks 'superkingdom;phylum;class;order;family;genus;species'
+
+
+
+cat crabs_bold.txt crabs_ncbi.txt > bold_ncbi.txt
+crabs --dereplicate --input bold_ncbi.txt --output bold_ncbi_derep.txt --dereplication-method 'unique_species' 
+awk -F'\t' '{ print length($NF) }' bold_ncbi_derep.txt | sort -nr | head -n 1 | awk '{ print $1*2 }'
+crabs --in-silico-pcr --input bold_ncbi_derep.txt --output bold_ncbi_derep_pcr.txt --forward GGGCAATCCTGAGCCAA --reverse CCATTGAGTCTCTGCACCTATC --buffer-size 3430766
+
+crabs --in-silico-pcr --input bold_ncbi_derep.txt --output bold_ncbi_derep_pcr.txt --forward GGGCAATCCTGAGCCAA --reverse CCATTGAGTCTCTGCACCTATC --buffer-size 3430766
+
+crabs --filter --input bold_ncbi_derep_pcr.txt --output bold_ncbi_derep_pcr_filt_long.txt --minimum-length 70 --maximum-length 400 --environmental --no-species-id --rank-na 2 --maximum-n 15
+crabs --dereplicate --input bold_ncbi_derep_pcr_filt_long.txt --output bold_ncbi_derep_pcr_filt_long_derep.txt --dereplication-method 'unique_species' 
+
+cat bold_ncbi_derep_pcr_filt_long_derep_pga.txt bold_ncbi_derep_pcr_filt_long_derep.txt > crabs_combined_prefilt.txt
+
+
+crabs --filter --input crabs_combined_prefilt.txt --output crabs_combined_prefilt_filt.txt --minimum-length 70 --maximum-length 400 --environmental --no-species-id --rank-na 2 --maximum-n 15
+crabs --dereplicate --input crabs_combined_prefilt_filt.txt --output crabs_combined_prefilt_derep.txt --dereplication-method 'unique_species' 
